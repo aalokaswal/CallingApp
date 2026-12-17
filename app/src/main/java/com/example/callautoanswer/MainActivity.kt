@@ -3,11 +3,15 @@ package com.example.callautoanswer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
@@ -15,10 +19,12 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
 
     private lateinit var numberInput: EditText
-    private lateinit var saveButton: Button
+    private lateinit var addButton: Button
+    private lateinit var numbersList: ListView
     private lateinit var enableSwitch: SwitchCompat
     private lateinit var permissionButton: Button
     private lateinit var statusText: TextView
+    private lateinit var adapter: ArrayAdapter<String>
 
     private val requiredPermissions = arrayOf(
         Manifest.permission.READ_PHONE_STATE,
@@ -28,11 +34,10 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            val allGranted = results.values.all { it }
-            if (!allGranted) {
+            if (!results.values.all { it }) {
                 Toast.makeText(this, R.string.permissions_denied, Toast.LENGTH_LONG).show()
             }
-            updateStatus()
+            refresh()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,14 +45,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         numberInput = findViewById(R.id.numberInput)
-        saveButton = findViewById(R.id.saveButton)
+        addButton = findViewById(R.id.addButton)
+        numbersList = findViewById(R.id.numbersList)
         enableSwitch = findViewById(R.id.enableSwitch)
         permissionButton = findViewById(R.id.permissionButton)
         statusText = findViewById(R.id.statusText)
 
-        numberInput.setText(Prefs.getTargetNumber(this).orEmpty())
+        adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
+        numbersList.adapter = adapter
+        numbersList.setOnItemClickListener { _, _, position, _ ->
+            val number = adapter.getItem(position) ?: return@setOnItemClickListener
+            confirmRemove(number)
+        }
 
-        saveButton.setOnClickListener { saveNumber() }
+        addButton.setOnClickListener { addNumber() }
 
         permissionButton.setOnClickListener {
             permissionLauncher.launch(requiredPermissions)
@@ -56,7 +67,7 @@ class MainActivity : AppCompatActivity() {
         enableSwitch.isChecked = Prefs.isEnabled(this)
         enableSwitch.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
-                if (Prefs.getTargetNumber(this) == null) {
+                if (Prefs.getTargetNumbers(this).isEmpty()) {
                     Toast.makeText(this, R.string.save_number_first, Toast.LENGTH_SHORT).show()
                     enableSwitch.isChecked = false
                     return@setOnCheckedChangeListener
@@ -66,26 +77,42 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             Prefs.setEnabled(this, isChecked)
-            updateStatus()
+            refresh()
         }
 
-        updateStatus()
+        refresh()
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatus()
+        refresh()
     }
 
-    private fun saveNumber() {
+    private fun addNumber() {
         val number = numberInput.text.toString().trim()
         if (!PhoneNumbers.isValid(number)) {
             Toast.makeText(this, R.string.invalid_number, Toast.LENGTH_SHORT).show()
             return
         }
-        Prefs.setTargetNumber(this, number)
+        if (Prefs.getTargetNumbers(this).any { PhoneNumbers.sameNumber(it, number) }) {
+            Toast.makeText(this, R.string.number_exists, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Prefs.addTargetNumber(this, number)
+        numberInput.text.clear()
         Toast.makeText(this, R.string.number_saved, Toast.LENGTH_SHORT).show()
-        updateStatus()
+        refresh()
+    }
+
+    private fun confirmRemove(number: String) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.confirm_remove, number))
+            .setPositiveButton(R.string.remove) { _, _ ->
+                Prefs.removeTargetNumber(this, number)
+                refresh()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun hasAllPermissions(): Boolean =
@@ -93,20 +120,22 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
 
-    private fun updateStatus() {
-        val number = Prefs.getTargetNumber(this)
-        val enabled = Prefs.isEnabled(this)
-        val permsOk = hasAllPermissions()
+    private fun refresh() {
+        val numbers = Prefs.getTargetNumbers(this)
+        adapter.clear()
+        adapter.addAll(numbers)
+        adapter.notifyDataSetChanged()
 
-        permissionButton.visibility = if (permsOk) android.view.View.GONE else android.view.View.VISIBLE
+        val permsOk = hasAllPermissions()
+        permissionButton.visibility = if (permsOk) View.GONE else View.VISIBLE
 
         val lines = mutableListOf<String>()
-        lines += if (number != null) {
-            getString(R.string.status_target, number)
-        } else {
+        lines += if (numbers.isEmpty()) {
             getString(R.string.status_no_target)
+        } else {
+            getString(R.string.status_count, numbers.size)
         }
-        lines += if (enabled) {
+        lines += if (Prefs.isEnabled(this)) {
             getString(R.string.status_enabled)
         } else {
             getString(R.string.status_disabled)

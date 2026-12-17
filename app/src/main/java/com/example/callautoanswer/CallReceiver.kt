@@ -22,8 +22,6 @@ class CallReceiver : BroadcastReceiver() {
 
         if (!Prefs.isEnabled(context)) return
 
-        val target = Prefs.getTargetNumber(context) ?: return
-
         // Android 9+ only provides the number when READ_CALL_LOG is granted
         val incoming = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
         if (incoming.isNullOrBlank()) {
@@ -31,12 +29,13 @@ class CallReceiver : BroadcastReceiver() {
             return
         }
 
-        if (!PhoneNumbers.sameNumber(incoming, target)) {
-            Log.d(TAG, "Ringing number does not match target, ignoring")
+        val targets = Prefs.getTargetNumbers(context)
+        if (targets.none { PhoneNumbers.sameNumber(incoming, it) }) {
+            Log.d(TAG, "Ringing number is not in the saved list, ignoring")
             return
         }
 
-        Log.i(TAG, "Call from target number, answering")
+        Log.i(TAG, "Call from a saved number, answering")
         answerCall(context)
     }
 

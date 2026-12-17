@@ -2,22 +2,25 @@
 <resources>
     <string name="app_name">Call Auto Answer</string>
     <string name="app_title">Auto-answer calls</string>
-    <string name="label_number">Caller number to auto-answer</string>
+    <string name="label_numbers">Numbers to auto-answer (tap one to remove it)</string>
     <string name="number_hint">e.g. +91 98765 43210</string>
-    <string name="save_number">Save number</string>
-    <string name="enable_switch">Auto-answer calls from this number</string>
+    <string name="add_number">Add</string>
+    <string name="enable_switch">Auto-answer calls from saved numbers</string>
     <string name="grant_permissions">Grant permissions</string>
-    <string name="note">Calls from any other number ring normally. Calls from the saved number are answered automatically as soon as they ring. Numbers are matched on their last 10 digits, so +91 and 0 prefixes both work.</string>
+    <string name="note">Calls from any other number ring normally. Calls from any saved number are answered automatically as soon as they ring. Numbers are matched on their last 10 digits, so +91 and 0 prefixes both work.</string>
+    <string name="confirm_remove">Stop auto-answering calls from %1$s?</string>
+    <string name="remove">Remove</string>
 
-    <string name="status_target">Target: %1$s</string>
-    <string name="status_no_target">Target: not set</string>
+    <string name="status_count">Saved numbers: %1$d</string>
+    <string name="status_no_target">Saved numbers: none</string>
     <string name="status_enabled">Auto-answer: ON</string>
     <string name="status_disabled">Auto-answer: OFF</string>
     <string name="status_perms_ok">Permissions: granted</string>
     <string name="status_perms_missing">Permissions: missing (tap Grant permissions)</string>
 
     <string name="number_saved">Number saved</string>
+    <string name="number_exists">That number is already saved</string>
     <string name="invalid_number">Enter a valid phone number (at least 7 digits)</string>
-    <string name="save_number_first">Save a number first</string>
+    <string name="save_number_first">Add a number first</string>
     <string name="permissions_denied">Some permissions were denied. Auto-answer will not work until they are granted.</string>
 </resources>

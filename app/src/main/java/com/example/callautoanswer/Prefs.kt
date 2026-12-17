@@ -2,21 +2,44 @@ package com.example.callautoanswer
 
 import android.content.Context
 
-/** Stores the target number and the on/off switch. */
+/** Stores the target numbers and the on/off switch. */
 object Prefs {
 
     private const val FILE_NAME = "call_auto_answer_prefs"
-    private const val KEY_NUMBER = "target_number"
+    private const val KEY_NUMBERS = "target_numbers"
+    private const val KEY_OLD_NUMBER = "target_number"
     private const val KEY_ENABLED = "enabled"
+    private const val SEPARATOR = "\n"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
-    fun getTargetNumber(context: Context): String? =
-        prefs(context).getString(KEY_NUMBER, null)?.takeIf { it.isNotBlank() }
+    fun getTargetNumbers(context: Context): List<String> {
+        val p = prefs(context)
+        val raw = p.getString(KEY_NUMBERS, null)
+        if (raw != null) {
+            return raw.split(SEPARATOR).filter { it.isNotBlank() }
+        }
+        // Migrate the single number saved by the earlier version
+        val old = p.getString(KEY_OLD_NUMBER, null)?.takeIf { it.isNotBlank() }
+        return if (old != null) listOf(old) else emptyList()
+    }
 
-    fun setTargetNumber(context: Context, number: String) {
-        prefs(context).edit().putString(KEY_NUMBER, number).apply()
+    fun addTargetNumber(context: Context, number: String) {
+        val current = getTargetNumbers(context)
+        if (current.any { PhoneNumbers.sameNumber(it, number) }) return
+        saveNumbers(context, current + number)
+    }
+
+    fun removeTargetNumber(context: Context, number: String) {
+        saveNumbers(context, getTargetNumbers(context).filterNot { it == number })
+    }
+
+    private fun saveNumbers(context: Context, numbers: List<String>) {
+        prefs(context).edit()
+            .putString(KEY_NUMBERS, numbers.joinToString(SEPARATOR))
+            .remove(KEY_OLD_NUMBER)
+            .apply()
     }
 
     fun isEnabled(context: Context): Boolean =
